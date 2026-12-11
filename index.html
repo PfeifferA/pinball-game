@@ -252,9 +252,18 @@ function step(dt){
       const nx=dx/d,ny=dy/d;
       ball.x=bp.x+nx*R;ball.y=bp.y+ny*R;
       const vn=ball.vx*nx+ball.vy*ny;
-      if(vn<0){ball.vx-=2*vn*nx;ball.vy-=2*vn*ny;}
-      ball.vx+=nx*340;ball.vy+=ny*340;
-      bp.flash=1;hits++;addScore(150);pop(bp.x,bp.y-bp.r,'+150');beep(520,.07,'triangle',.08);vibe(20);
+      // only respond to actual impacts (ball approaching the bumper);
+      // grazing/separating contacts must not re-kick or re-score every substep
+      if(vn<0){
+        // reflect with restitution, then add the pop-bumper kick along the normal
+        const e=.9;
+        ball.vx-=(1+e)*vn*nx;ball.vy-=(1+e)*vn*ny;
+        ball.vx+=nx*260;ball.vy+=ny*260;
+        // guarantee a minimum outward pop speed so the ball always ejects cleanly
+        const out=ball.vx*nx+ball.vy*ny;
+        if(out<320){ball.vx+=(320-out)*nx;ball.vy+=(320-out)*ny;}
+        bp.flash=1;hits++;addScore(150);pop(bp.x,bp.y-bp.r,'+150');beep(520,.07,'triangle',.08);vibe(20);
+      }
     }
   }
   // flippers
