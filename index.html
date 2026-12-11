@@ -187,32 +187,50 @@ function stepWithCCD(dt){
 function flipperCol(b,f){
   const[tx,ty]=tip(f);
   const sp=Math.abs(f.w)*Math.hypot(tx-f.px,ty-f.py);
-  const h=collideSeg(b,f.px,f.py,tx,ty,FR,sp>60?.5:0);
-  if(h){
-    if(sp>60){
-      // velocity of the contact point on the flipper surface (rotation around pivot)
-      const t=Math.max(0,Math.min(1,((b.x-f.px)*(tx-f.px)+(b.y-f.py)*(ty-f.py))/((tx-f.px)*(tx-f.px)+(ty-f.py)*(ty-f.py))));
-      const cx=f.px+t*(tx-f.px),cy=f.py+t*(ty-f.py);
-      const svx=-f.w*(cy-f.py),svy=f.w*(cx-f.px);
-      // relative velocity along contact normal; bounce in the flipper's frame so a
-      // descending paddle carries the ball down onto it instead of ejecting it upward
+  if(sp>60){ // active flipper: bounce in the flipper's frame (surface velocity at contact)
+    const t=Math.max(0,Math.min(1,((b.x-f.px)*(tx-f.px)+(b.y-f.py)*(ty-f.py))/((tx-f.px)*(tx-f.px)+(ty-f.py)*(ty-f.py))));
+    const cx=f.px+t*(tx-f.px),cy=f.py+t*(ty-f.py);
+    const svx=-f.w*(cy-f.py),svy=f.w*(cx-f.px);
+    let nx=b.x-cx,ny=b.y-cy;const d=Math.hypot(nx,ny),R=b.r+FR;
+    if(d<R&&d>0){
+      nx/=d;ny/=d;
+      const pen=R-d;
       const rvx=b.vx-svx,rvy=b.vy-svy;
-      const rvn=rvx*h.nx+rvy*h.ny;
+      const rvn=rvx*nx+rvy*ny;
       if(rvn<0){
-        const e=.4,j=-(1+e)*rvn;
-        b.vx+=j*h.nx;b.vy+=j*h.ny;
+        const j=-(1+.4)*rvn;
+        b.vx+=j*nx;b.vy+=j*ny;
+        // squeeze release: if the ball is pinched between flipper and a wall, the
+        // overlap correction alone can't free it — nudge it toward open space
+        if(pen>1){
+          for(const w of walls){
+            if(w.gate)continue;
+            const dx=w.x2-w.x1,dy=w.y2-w.y1,L2=dx*dx+dy*dy||1;
+            let u=((b.x-w.x1)*dx+(b.y-w.y1)*dy)/L2;u=u<0?0:u>1?1:u;
+            const wx=w.x1+dx*u,wy=w.y1+dy*u;
+            const wnx=b.x-wx,wny=b.y-wy,wd=Math.hypot(wnx,wny);
+            if(wd>0&&wd<b.r+.5&&wnx*nx+wny*ny<0){ // wall on the opposite side of the ball
+              // push along the bisector of the two separation normals (toward open space)
+              let bx=nx+wnx/wd,by=ny+wny/wd;
+              const bl=Math.hypot(bx,by)||1;
+              b.x+=bx/bl*pen;b.y+=by/bl*pen;
+              break;
+            }
+          }
+        }
       }
       const v=Math.hypot(b.vx,b.vy);
       if(v>MAXV){b.vx*=MAXV/v;b.vy*=MAXV/v;}
       beep(240,.05,'square',.05);vibe(12);
-    }else{
-      // passive flipper: only absorb ball motion moving into the flipper
-      // (no energy injection — the paddle must not launch a resting ball)
+    }
+  }else{ // passive flipper: single clean absorption of motion into the paddle
+    const h=collideSeg(b,f.px,f.py,tx,ty,FR,0);
+    if(h){
       const vn=b.vx*h.nx+b.vy*h.ny;
       if(vn<0){b.vx-=vn*h.nx;b.vy-=vn*h.ny;}
     }
   }
-  return h;
+  return null;
 }
 function step(dt){
   // launcher
