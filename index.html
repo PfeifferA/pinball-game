@@ -239,7 +239,7 @@ function step(dt){
     dropBall();
     if(ballNum<3){ballNum++;ballEl.textContent=ballNum;mult=1;hits=0;multEl.textContent='x1';
       state='ready';msg='BALL '+ballNum;msgT=1.6;beep(160,.3,'sawtooth',.06);vibe(60);}
-    else{state='over';msg='GAME OVER — press SPACE';msgT=Infinity;beep(110,.5,'sawtooth',.08);vibe([60,60,140]);}
+    else{state='over';msg='GAME OVER';msgT=Infinity;beep(110,.5,'sawtooth',.08);vibe([60,60,140]);}
   }
   // ball stuck in launch lane (fell back in): nudge it back into play (rate-limited to avoid beep spam)
   if(state==='play'&&ball.x>388&&ball.y>560&&Math.abs(ball.vy)<50&&Math.abs(ball.vx)<50){
@@ -425,6 +425,11 @@ function draw(){
     ctx.font='bold 26px Courier New';ctx.fillStyle='#ffd166';
     ctx.shadowColor='#ffd166';ctx.shadowBlur=18;
     ctx.fillText(msg,W/2,H/2);ctx.shadowBlur=0;
+  }
+  // final score on game over
+  if(state==='over'){
+    ctx.font='bold 18px Courier New';ctx.fillStyle='#dfe6ff';
+    ctx.fillText('FINAL SCORE '+score,W/2,H/2+34);
   }
   if(state==='ready'){
     ctx.font='15px Courier New';ctx.fillStyle='#8fa3ff';
