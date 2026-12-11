@@ -94,7 +94,7 @@ function beep(f,d,type,v){
 const walls=[];
 function wall(x1,y1,x2,y2,o){walls.push(Object.assign({x1,y1,x2,y2,e:.5},o||{}));}
 wall(8,250,8,545);            // left wall (mirrors right divider length)
-wall(8,545,127,623);          // left inlane slant — ends exactly at pivot cap edge
+wall(8,545,125.3,623.6);      // left inlane slant — ends at left pivot cap edge for a smooth join
 { // top arch: sized so it meets the wall tops exactly at (8,250) and (412,250) — no stubs, no steps
   const cx=210,cy=250,R=202,a0=0,a1=Math.PI,n=48;
   for(let i=0;i<n;i++){
@@ -108,7 +108,7 @@ wall(388,250,388,545);        // lane divider
 // one-way gate at top of lane: 45° upward, hidden before launch, normal wall after closing
 const laneGate={x1:388,y1:250,x2:412,y2:226,open:false,visible:false}; // 45° upward slope
 walls.push({x1:388,y1:250,x2:412,y2:226,e:.5,gate:laneGate});
-wall(388,545,281,623);        // right inlane slant — ends exactly at pivot cap edge
+wall(388,545,282.5,623.3);    // right inlane slant — ends at right pivot cap edge for a smooth join
 const slings=[
   {pts:[[80,494],[120,560],[80,560]],flash:0},   // left sling (mirrored from right)
   {pts:[[316,494],[276,560],[316,560]],flash:0}];
@@ -187,50 +187,32 @@ function stepWithCCD(dt){
 function flipperCol(b,f){
   const[tx,ty]=tip(f);
   const sp=Math.abs(f.w)*Math.hypot(tx-f.px,ty-f.py);
-  if(sp>60){ // active flipper: bounce in the flipper's frame (surface velocity at contact)
-    const t=Math.max(0,Math.min(1,((b.x-f.px)*(tx-f.px)+(b.y-f.py)*(ty-f.py))/((tx-f.px)*(tx-f.px)+(ty-f.py)*(ty-f.py))));
-    const cx=f.px+t*(tx-f.px),cy=f.py+t*(ty-f.py);
-    const svx=-f.w*(cy-f.py),svy=f.w*(cx-f.px);
-    let nx=b.x-cx,ny=b.y-cy;const d=Math.hypot(nx,ny),R=b.r+FR;
-    if(d<R&&d>0){
-      nx/=d;ny/=d;
-      const pen=R-d;
+  const h=collideSeg(b,f.px,f.py,tx,ty,FR,sp>60?.5:0);
+  if(h){
+    if(sp>60){
+      // velocity of the contact point on the flipper surface (rotation around pivot)
+      const t=Math.max(0,Math.min(1,((b.x-f.px)*(tx-f.px)+(b.y-f.py)*(ty-f.py))/((tx-f.px)*(tx-f.px)+(ty-f.py)*(ty-f.py))));
+      const cx=f.px+t*(tx-f.px),cy=f.py+t*(ty-f.py);
+      const svx=-f.w*(cy-f.py),svy=f.w*(cx-f.px);
+      // relative velocity along contact normal; bounce in the flipper's frame so a
+      // descending paddle carries the ball down onto it instead of ejecting it upward
       const rvx=b.vx-svx,rvy=b.vy-svy;
-      const rvn=rvx*nx+rvy*ny;
+      const rvn=rvx*h.nx+rvy*h.ny;
       if(rvn<0){
-        const j=-(1+.4)*rvn;
-        b.vx+=j*nx;b.vy+=j*ny;
-        // squeeze release: if the ball is pinched between flipper and a wall, the
-        // overlap correction alone can't free it — nudge it toward open space
-        if(pen>1){
-          for(const w of walls){
-            if(w.gate)continue;
-            const dx=w.x2-w.x1,dy=w.y2-w.y1,L2=dx*dx+dy*dy||1;
-            let u=((b.x-w.x1)*dx+(b.y-w.y1)*dy)/L2;u=u<0?0:u>1?1:u;
-            const wx=w.x1+dx*u,wy=w.y1+dy*u;
-            const wnx=b.x-wx,wny=b.y-wy,wd=Math.hypot(wnx,wny);
-            if(wd>0&&wd<b.r+.5&&wnx*nx+wny*ny<0){ // wall on the opposite side of the ball
-              // push along the bisector of the two separation normals (toward open space)
-              let bx=nx+wnx/wd,by=ny+wny/wd;
-              const bl=Math.hypot(bx,by)||1;
-              b.x+=bx/bl*pen;b.y+=by/bl*pen;
-              break;
-            }
-          }
-        }
+        const e=.4,j=-(1+e)*rvn;
+        b.vx+=j*h.nx;b.vy+=j*h.ny;
       }
       const v=Math.hypot(b.vx,b.vy);
       if(v>MAXV){b.vx*=MAXV/v;b.vy*=MAXV/v;}
       beep(240,.05,'square',.05);vibe(12);
-    }
-  }else{ // passive flipper: single clean absorption of motion into the paddle
-    const h=collideSeg(b,f.px,f.py,tx,ty,FR,0);
-    if(h){
+    }else{
+      // passive flipper: only absorb ball motion moving into the flipper
+      // (no energy injection — the paddle must not launch a resting ball)
       const vn=b.vx*h.nx+b.vy*h.ny;
       if(vn<0){b.vx-=vn*h.nx;b.vy-=vn*h.ny;}
     }
   }
-  return null;
+  return h;
 }
 function step(dt){
   // launcher
