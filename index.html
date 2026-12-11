@@ -94,7 +94,7 @@ function beep(f,d,type,v){
 const walls=[];
 function wall(x1,y1,x2,y2,o){walls.push(Object.assign({x1,y1,x2,y2,e:.5},o||{}));}
 wall(8,250,8,545);            // left wall (mirrors right divider length)
-wall(8,545,125.5,627.4);      // left inlane slant — ends at left pivot cap edge for a smooth join
+wall(8,545,125.45,627.41);    // left inlane slant — angle matches left flipper rest; ends at pivot cap edge
 { // top arch: sized so it meets the wall tops exactly at (8,250) and (412,250) — no stubs, no steps
   const cx=210,cy=250,R=202,a0=0,a1=Math.PI,n=48;
   for(let i=0;i<n;i++){
@@ -108,7 +108,7 @@ wall(388,250,388,545);        // lane divider
 // one-way gate at top of lane: 45° upward, hidden before launch, normal wall after closing
 const laneGate={x1:388,y1:250,x2:412,y2:226,open:false,visible:false}; // 45° upward slope
 walls.push({x1:388,y1:250,x2:412,y2:226,e:.5,gate:laneGate});
-wall(388,545,282.3,627.1);    // right inlane slant — ends at right pivot cap edge for a smooth join
+wall(388,545,282.32,627.09);  // right inlane slant — angle matches right flipper rest; ends at pivot cap edge
 const slings=[
   {pts:[[80,494],[120,560],[80,560]],flash:0},   // left sling (mirrored from right)
   {pts:[[316,494],[276,560],[316,560]],flash:0}];
@@ -146,8 +146,8 @@ function addScore(v){
 function pop(x,y,txt){pops.push({x,y,txt,t:1});}
 // ---------- flippers ----------
 const FL=62,FR=8;
-const fl={px:132,py:632,a:.55,rest:.55,act:-.5,w:0};
-const fr={px:276,py:632,a:Math.PI-.55,rest:Math.PI-.55,act:Math.PI+.5,w:0};
+const fl={px:132,py:632,a:.6118,rest:.6118,act:-.4382,w:0};
+const fr={px:276,py:632,a:2.4812,rest:2.4812,act:3.5312,w:0};
 function updFlip(f,pressed,dt){
   const tgt=pressed?f.act:f.rest,old=f.a,d=tgt-f.a,mv=FLIP_SPEED*dt;
   f.a=Math.abs(d)<=mv?tgt:f.a+Math.sign(d)*mv;
