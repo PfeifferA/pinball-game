@@ -188,11 +188,29 @@ function flipperCol(b,f){
   const[tx,ty]=tip(f);
   const sp=Math.abs(f.w)*Math.hypot(tx-f.px,ty-f.py);
   const h=collideSeg(b,f.px,f.py,tx,ty,FR,sp>60?.5:0);
-  if(h&&sp>60){ // add flipper velocity along contact normal (cap energy)
-    b.vx+=h.nx*sp*.9;b.vy+=h.ny*sp*.9;
-    const v=Math.hypot(b.vx,b.vy);
-    if(v>MAXV){b.vx*=MAXV/v;b.vy*=MAXV/v;}
-    beep(240,.05,'square',.05);vibe(12);
+  if(h){
+    if(sp>60){
+      // velocity of the contact point on the flipper surface (rotation around pivot)
+      const t=Math.max(0,Math.min(1,((b.x-f.px)*(tx-f.px)+(b.y-f.py)*(ty-f.py))/((tx-f.px)*(tx-f.px)+(ty-f.py)*(ty-f.py))));
+      const cx=f.px+t*(tx-f.px),cy=f.py+t*(ty-f.py);
+      const svx=-f.w*(cy-f.py),svy=f.w*(cx-f.px);
+      // relative velocity along contact normal; bounce in the flipper's frame so a
+      // descending paddle carries the ball down onto it instead of ejecting it upward
+      const rvx=b.vx-svx,rvy=b.vy-svy;
+      const rvn=rvx*h.nx+rvy*h.ny;
+      if(rvn<0){
+        const e=.4,j=-(1+e)*rvn;
+        b.vx+=j*h.nx;b.vy+=j*h.ny;
+      }
+      const v=Math.hypot(b.vx,b.vy);
+      if(v>MAXV){b.vx*=MAXV/v;b.vy*=MAXV/v;}
+      beep(240,.05,'square',.05);vibe(12);
+    }else{
+      // passive flipper: only absorb ball motion moving into the flipper
+      // (no energy injection — the paddle must not launch a resting ball)
+      const vn=b.vx*h.nx+b.vy*h.ny;
+      if(vn<0){b.vx-=vn*h.nx;b.vy-=vn*h.ny;}
+    }
   }
   return h;
 }
